@@ -1090,6 +1090,9 @@ class _KeyHelpToolsState extends State<KeyHelpTools> {
       wrap(isMac ? ' Cmd ' : ' Win ', () {
         setState(() => inputModel.command = !inputModel.command);
       }, active: inputModel.command),
+      wrap('⌘␣', () {
+        sendPrompt(true, 'VK_SPACE');
+      }),
     ];
     final keys = <Widget>[
       wrap(
