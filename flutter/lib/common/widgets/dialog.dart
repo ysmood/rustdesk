@@ -819,6 +819,7 @@ class PasswordWidget extends StatefulWidget {
     this.errorText,
     this.title,
     this.maxLength,
+    this.showVisibilityToggle = true,
   }) : super(key: key);
 
   final TextEditingController controller;
@@ -828,6 +829,7 @@ class PasswordWidget extends StatefulWidget {
   final String? errorText;
   final String? title;
   final int? maxLength;
+  final bool showVisibilityToggle;
 
   @override
   State<PasswordWidget> createState() => _PasswordWidgetState();
@@ -875,18 +877,20 @@ class _PasswordWidgetState extends State<PasswordWidget> {
       hintText: translate(widget.hintText ?? 'Enter your password'),
       controller: widget.controller,
       prefixIcon: DialogTextField.kPasswordIcon,
-      suffixIcon: IconButton(
-        icon: Icon(
-            // Based on passwordVisible state choose the icon
-            _passwordVisible ? Icons.visibility : Icons.visibility_off,
-            color: MyTheme.lightTheme.primaryColor),
-        onPressed: () {
-          // Update the state i.e. toggle the state of passwordVisible variable
-          setState(() {
-            _passwordVisible = !_passwordVisible;
-          });
-        },
-      ),
+      suffixIcon: widget.showVisibilityToggle
+          ? IconButton(
+              icon: Icon(
+                  // Based on passwordVisible state choose the icon
+                  _passwordVisible ? Icons.visibility : Icons.visibility_off,
+                  color: MyTheme.lightTheme.primaryColor),
+              onPressed: () {
+                // Update the state i.e. toggle the state of passwordVisible variable
+                setState(() {
+                  _passwordVisible = !_passwordVisible;
+                });
+              },
+            )
+          : null,
       obscureText: !_passwordVisible,
       errorText: widget.errorText,
       focusNode: _focusNode,
@@ -1489,7 +1493,8 @@ showSetOSPassword(
       content: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          PasswordWidget(controller: controller),
+          PasswordWidget(
+              controller: controller, showVisibilityToggle: !isAndroid),
           CheckboxListTile(
             contentPadding: const EdgeInsets.all(0),
             dense: true,
