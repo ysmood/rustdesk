@@ -207,6 +207,16 @@ A refactor added to cover a corner case rarely converges. Each new counter, time
 * On `windows-2022` the job runs as `runneradmin` with a full administrator token, even through a scheduled task with the limited run level, and UAC consent needs no click (`ConsentPromptBehaviorAdmin = 0`). To test a standard user or an administrator with a split token, create local accounts with `New-LocalUser` (`net user` prompts for passwords over 14 characters) and start the app as that account with `CreateProcessWithLogonW`.
 * Logs and artifacts of a public repository are public. Use throwaway accounts and passwords, do not print IDs or tokens, and encrypt anything you have to take out.
 
+## Android Release Builds
+
+An APK installs over the previous one only when the `applicationId`, the signing certificate, and a strictly greater `versionCode` all line up. Breaking any of the three forces users to uninstall, losing their ID, permanent password and settings.
+
+* **Bump the build number in `flutter/pubspec.yaml` before every APK build meant for distribution.** In `version: 1.4.9+67` the `+67` is the `versionCode` and must strictly increase; `1.4.9` is only the display string.
+* Do not hand-edit `flutter/android/local.properties` — `flutter build` regenerates `flutter.versionCode` from `pubspec.yaml`. Do not pass `--build-number` either; it overrides `pubspec.yaml` and desyncs the two.
+* Do not change `applicationId` (`com.carriez.flutter_hbb`).
+* Do not change the signing key. `flutter/android/key.properties` and the keystore it points at are gitignored and machine-local. Confirm a build matches the previous release with `apksigner verify --print-certs <apk>`; the certificate SHA-256 must be identical.
+* Per-ABI splits need a distinct, ordered `versionCode` per arch for Play; a shared one is fine for sideloading.
+
 ## Reviewing a PR
 
 * Review only what the diff introduces. Verify ownership with `gh pr diff` before reporting a finding — if the offending lines are untouched context, it is a pre-existing problem, not this PR's.
