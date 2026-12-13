@@ -257,6 +257,7 @@ const String kOptionKeepAwakeDuringIncomingSessions = "keep-awake-during-incomin
 const String kOptionKeepAwakeDuringOutgoingSessions = "keep-awake-during-outgoing-sessions";
 
 const String kOptionShowMobileAction = "showMobileActions";
+const String kOptionTerminalKeyboard = "terminal-keyboard";
 
 const String kUrlActionClose = "close";
 

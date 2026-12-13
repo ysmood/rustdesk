@@ -46,6 +46,16 @@ import java.io.FileOutputStream
 
 
 class MainActivity : FlutterActivity() {
+    // Shown on the FlutterView while Flutter has no text input client, so the
+    // editor info stays TYPE_NULL and the IME sends raw key events.
+    private fun showTerminalKeyboard(): Boolean {
+        val view = findViewById<android.view.View>(FLUTTER_VIEW_ID) ?: return false
+        val imm = getSystemService(Context.INPUT_METHOD_SERVICE)
+                as? android.view.inputmethod.InputMethodManager ?: return false
+        view.requestFocus()
+        return imm.showSoftInput(view, 0)
+    }
+
     companion object {
         var flutterMethodChannel: MethodChannel? = null
         private var _rdClipboardManager: RdClipboardManager? = null
@@ -387,6 +397,9 @@ class MainActivity : FlutterActivity() {
                     }
                     result.success(true)
 
+                }
+                "show_terminal_keyboard" -> {
+                    result.success(showTerminalKeyboard())
                 }
                 "try_sync_clipboard" -> {
                     rdClipboardManager?.syncClipboard(true)

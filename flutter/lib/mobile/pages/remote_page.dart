@@ -103,6 +103,10 @@ class _RemotePageState extends State<RemotePage> with WidgetsBindingObserver {
   final FocusNode _mobileFocusNode = FocusNode();
   final FocusNode _physicalFocusNode = FocusNode();
   var _showEdit = false; // use soft keyboard
+  var _terminalKeyboard = isAndroid &&
+      bind.getLocalFlutterOption(k: kOptionTerminalKeyboard) == 'Y';
+  var _reopenKeyboardOnHide = false;
+  final FocusNode _terminalFocusNode = FocusNode();
 
   Worker? _waylandKeyboardGateWorker;
   bool _waylandKeyboardGateInitialized = false;
@@ -205,6 +209,7 @@ class _RemotePageState extends State<RemotePage> with WidgetsBindingObserver {
     await gFFI.invokeMethod("enable_soft_keyboard", true);
     _mobileFocusNode.dispose();
     _physicalFocusNode.dispose();
+    _terminalFocusNode.dispose();
     clearWaylandKeyboardPromptSuppressedForConnection(sessionId.toString());
     _waylandKeyboardGateWorker?.dispose();
     inputModel.keyboardInputAllowed = true;
@@ -290,6 +295,10 @@ class _RemotePageState extends State<RemotePage> with WidgetsBindingObserver {
       if (gFFI.chatModel.chatWindowOverlayEntry == null &&
           gFFI.ffiModel.pi.version.isNotEmpty) {
         gFFI.invokeMethod("enable_soft_keyboard", false);
+      }
+      if (_reopenKeyboardOnHide) {
+        _reopenKeyboardOnHide = false;
+        _openKeyboardUnlocked();
       }
 
       // Workaround for iOS: physical keyboard input fails after virtual keyboard is hidden
@@ -462,6 +471,10 @@ class _RemotePageState extends State<RemotePage> with WidgetsBindingObserver {
   }
 
   void _openKeyboardUnlocked() {
+    if (_terminalKeyboard) {
+      _openTerminalKeyboard();
+      return;
+    }
     inputModel.keyboardInputAllowed = true;
     gFFI.invokeMethod("enable_soft_keyboard", true);
     // destroy first, so that our _value trick can work
@@ -480,6 +493,58 @@ class _RemotePageState extends State<RemotePage> with WidgetsBindingObserver {
         _mobileFocusNode.requestFocus();
       });
     });
+  }
+
+  // Like Termux: with no text field attached Android reports the view as
+  // TYPE_NULL, so the IME sends raw key events and has no text to suggest or
+  // learn from. Composing input methods do not work in this mode.
+  void _openTerminalKeyboard() {
+    inputModel.keyboardInputAllowed = true;
+    gFFI.invokeMethod("enable_soft_keyboard", true);
+    setState(() => _showEdit = true);
+    _terminalFocusNode.requestFocus();
+    // The window only accepts the IME a moment after enable_soft_keyboard.
+    _timer?.cancel();
+    _timer = Timer(kMobileDelaySoftKeyboard + kMobileDelaySoftKeyboardFocus,
+        () {
+      SystemChrome.setEnabledSystemUIMode(SystemUiMode.manual,
+          overlays: SystemUiOverlay.values);
+      gFFI.invokeMethod("show_terminal_keyboard");
+    });
+  }
+
+  KeyEventResult _onTerminalKey(FocusNode node, KeyEvent e) {
+    // IME key events carry no scan code, so Flutter gives them a physical key
+    // outside the USB HID range, and synthesizes the modifiers around them.
+    // Anything else is a physical keyboard: leave it to RawKeyFocusScope.
+    final isSoftKey = e.synthesized || (e.physicalKey.usbHidUsage >> 20) != 0;
+    if (!isSoftKey || e.logicalKey == LogicalKeyboardKey.goBack) {
+      return KeyEventResult.ignored;
+    }
+    if (e is KeyUpEvent || !inputModel.keyboardInputAllowed) {
+      return KeyEventResult.handled;
+    }
+    final ch = e.character ?? '';
+    if (ch.isNotEmpty && ch.codeUnitAt(0) >= 0x20) {
+      inputChar(ch);
+    } else {
+      final name = logicalKeyMap[e.logicalKey.keyId];
+      if (name != null) inputModel.inputKey(name);
+    }
+    return KeyEventResult.handled;
+  }
+
+  void _toggleTerminalKeyboard() {
+    setState(() => _terminalKeyboard = !_terminalKeyboard);
+    if (!_terminalKeyboard) _physicalFocusNode.requestFocus();
+    bind.setLocalFlutterOption(
+        k: kOptionTerminalKeyboard, v: _terminalKeyboard ? 'Y' : '');
+    if (!keyboardVisibilityController.isVisible) return;
+    // Reopen from onSoftKeyboardChanged(): its hide branch disables the soft
+    // keyboard and must not land after the reopen.
+    _reopenKeyboardOnHide = true;
+    setState(() => _showEdit = false);
+    SystemChannels.textInput.invokeMethod('TextInput.hide');
   }
 
   Widget _bottomWidget() => _showGestureHelp
@@ -725,7 +790,9 @@ class _RemotePageState extends State<RemotePage> with WidgetsBindingObserver {
           return KeyHelpTools(
               keyboardIsVisible: keyboardVisibilityController.isVisible &&
                   (_showEdit || chatKeyboardRequested),
-              showGestureHelp: _showGestureHelp);
+              showGestureHelp: _showGestureHelp,
+              terminalKeyboard: _terminalKeyboard,
+              onToggleTerminalKeyboard: _toggleTerminalKeyboard);
         }),
         if (showCursorPaint) CursorPaint(widget.id),
         if (gFFI.ffiModel.touchMode)
@@ -745,10 +812,22 @@ class _RemotePageState extends State<RemotePage> with WidgetsBindingObserver {
               right: 10,
               child: QualityMonitor(gFFI.qualityMonitorModel),
             ),
+            if (_terminalKeyboard)
+              Focus(
+                  focusNode: _terminalFocusNode,
+                  onKeyEvent: _onTerminalKey,
+                  // No text field loses focus here, so nothing else hides
+                  // the IME when the keyboard is dismissed from the app.
+                  onFocusChange: (focused) {
+                    if (!focused) {
+                      SystemChannels.textInput.invokeMethod('TextInput.hide');
+                    }
+                  },
+                  child: SizedBox.shrink()),
             SizedBox(
               width: 0,
               height: 0,
-              child: !_showEdit
+              child: !_showEdit || _terminalKeyboard
                   ? Container()
                   : TextFormField(
                       textInputAction: TextInputAction.newline,
@@ -1003,12 +1082,17 @@ class _RemotePageState extends State<RemotePage> with WidgetsBindingObserver {
 class KeyHelpTools extends StatefulWidget {
   final bool keyboardIsVisible;
   final bool showGestureHelp;
+  final bool terminalKeyboard;
+  final VoidCallback? onToggleTerminalKeyboard;
 
   /// need to show by external request, etc [keyboardIsVisible] or [changeTouchMode]
   bool get requestShow => keyboardIsVisible || showGestureHelp;
 
   KeyHelpTools(
-      {required this.keyboardIsVisible, required this.showGestureHelp});
+      {required this.keyboardIsVisible,
+      required this.showGestureHelp,
+      this.terminalKeyboard = false,
+      this.onToggleTerminalKeyboard});
 
   @override
   State<KeyHelpTools> createState() => _KeyHelpToolsState();
@@ -1113,6 +1197,9 @@ class _KeyHelpToolsState extends State<KeyHelpTools> {
               ),
           active: _pin,
           icon: Icons.push_pin),
+      if (isAndroid && widget.onToggleTerminalKeyboard != null)
+        wrap('', () => widget.onToggleTerminalKeyboard?.call(),
+            active: widget.terminalKeyboard, icon: Icons.terminal),
       wrap(
           ' ... ',
           () => setState(
