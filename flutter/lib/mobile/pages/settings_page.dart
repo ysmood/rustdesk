@@ -20,6 +20,7 @@ import '../../models/platform_model.dart';
 import '../widgets/deploy_dialog.dart';
 import '../../models/shortcut_model.dart';
 import '../widgets/dialog.dart';
+import '../widgets/config_backup_dialog.dart';
 import 'home_page.dart';
 import 'mobile_keyboard_shortcuts_page.dart';
 import 'scan_page.dart';
@@ -789,6 +790,20 @@ class _SettingsState extends State<SettingsPage> with WidgetsBindingObserver {
                 leading: Icon(Icons.cloud_upload),
                 onPressed: (context) {
                   showDeployDialog();
+                }),
+          if (isAndroid && !disabledSettings)
+            SettingsTile(
+                title: Text(translate('Export config')),
+                leading: Icon(Icons.save_alt),
+                onPressed: (context) {
+                  showExportConfigDialog();
+                }),
+          if (isAndroid && !disabledSettings)
+            SettingsTile(
+                title: Text(translate('Import config')),
+                leading: Icon(Icons.settings_backup_restore),
+                onPressed: (context) {
+                  showImportConfigDialog();
                 }),
           if (!disabledSettings && !_hideNetwork && !_hideWebSocket)
             SettingsTile.switchTile(

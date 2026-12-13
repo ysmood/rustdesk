@@ -56,6 +56,15 @@ class MainActivity : FlutterActivity() {
         return imm.showSoftInput(view, 0)
     }
 
+    // Ends the process so that nothing still holding the old config in memory
+    // can write it back over a config that was just imported.
+    private fun restartApp() {
+        packageManager.getLaunchIntentForPackage(packageName)?.component?.let {
+            startActivity(Intent.makeRestartActivityTask(it))
+        }
+        Runtime.getRuntime().exit(0)
+    }
+
     companion object {
         var flutterMethodChannel: MethodChannel? = null
         private var _rdClipboardManager: RdClipboardManager? = null
@@ -400,6 +409,10 @@ class MainActivity : FlutterActivity() {
                 }
                 "show_terminal_keyboard" -> {
                     result.success(showTerminalKeyboard())
+                }
+                "restart_app" -> {
+                    restartApp()
+                    result.success(true)
                 }
                 "try_sync_clipboard" -> {
                     rdClipboardManager?.syncClipboard(true)

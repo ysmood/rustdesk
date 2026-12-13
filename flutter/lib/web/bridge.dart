@@ -924,6 +924,16 @@ class RustdeskImpl {
     throw UnimplementedError("mainCheckConnectStatus");
   }
 
+  Future<String> mainExportConfig(
+      {required String password, required String path, dynamic hint}) {
+    throw UnimplementedError("mainExportConfig");
+  }
+
+  Future<String> mainImportConfig(
+      {required String password, required String path, dynamic hint}) {
+    throw UnimplementedError("mainImportConfig");
+  }
+
   Future<bool> mainIsUsingPublicServer({dynamic hint}) {
     return Future(() =>
         js.context.callMethod('getByName', ["is_using_public_server"]) ==

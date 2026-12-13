@@ -296,5 +296,7 @@ pub static ref T: std::collections::HashMap<&'static str, &'static str> =
         ("wayland-drm-tip", "For unattended access on Wayland, try DRM screen capture, or use X11 if it does not work."),
         ("login-wayland-drm-tip", "To access the Wayland login screen, try DRM screen capture or switch it to X11."),
         ("unicode-input-tip", "Capture Unicode text sent by tools such as KeePassXC Auto-Type. Requires input source 1."),
+        ("export-config-tip", "Saves the ID, key pair, password, settings and peers as an AES-256 encrypted tar file. To decrypt: openssl enc -d -aes-256-cbc -pbkdf2 -iter 600000 -md sha256"),
+        ("import-config-tip", "Replaces the current ID, key pair, password, settings and peers with the ones in the backup, then restarts the app."),
     ].iter().cloned().collect();
 }

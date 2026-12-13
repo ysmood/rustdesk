@@ -1210,6 +1210,23 @@ pub fn main_discover() {
     discover();
 }
 
+/// Returns an empty string on success, otherwise the error.
+pub fn main_export_config(password: String, path: String) -> String {
+    crate::config_backup::export(&password, &path)
+        .err()
+        .map(|e| e.to_string())
+        .unwrap_or_default()
+}
+
+/// Returns an empty string on success, otherwise the error. The app has to be
+/// restarted after a successful import.
+pub fn main_import_config(password: String, path: String) -> String {
+    crate::config_backup::import(&password, &path)
+        .err()
+        .map(|e| e.to_string())
+        .unwrap_or_default()
+}
+
 pub fn main_get_api_server() -> String {
     get_api_server()
 }

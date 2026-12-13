@@ -7063,6 +7063,7 @@ dependencies = [
 name = "rustdesk"
 version = "1.5.5"
 dependencies = [
+ "aes",
  "android-wakelock",
  "android_logger",
  "arboard",
@@ -7071,6 +7072,7 @@ dependencies = [
  "base",
  "bytemuck",
  "bytes",
+ "cbc",
  "cc",
  "cfg-if 1.0.0",
  "chrono",
@@ -7131,6 +7133,7 @@ dependencies = [
  "remote_printer",
  "repng",
  "reqwest",
+ "ring",
  "ringbuf",
  "rubato",
  "rust-pulsectl",
